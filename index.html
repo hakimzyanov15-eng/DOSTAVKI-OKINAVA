@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Учёт доставок — Окинава</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14181c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Доставки">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root{
+    --bg: #14181c;
+    --panel: #1c2228;
+    --panel-2: #232a32;
+    --ink: #eef1f4;
+    --ink-dim: #8b96a3;
+    --line: #2c3540;
+    --z1: #4d8dff;
+    --z2: #ff9d4d;
+    --z3: #ff5c7a;
+    --good: #4ddb8a;
+    --radius: 14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;}
+  .wrap{max-width:480px; margin:0 auto; padding:16px 16px 90px;}
+  input,select{background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:9px; font:inherit; font-size:16px; min-width:0;}
+  .row{display:flex; gap:6px; align-items:center; margin-bottom:6px;} .row input{flex:1;} .row input.short{flex:0 0 80px;}
+  .review-item>input{width:100%;} .review-pick.on{color:#0d1013;} .review-pick.z1.on{background:var(--z1);} .review-pick.z2.on{background:var(--z2);} .review-pick.z3.on{background:var(--z3);}
+  .field{flex:1; min-width:0; font-size:12px; color:var(--ink-dim);} .field input{width:100%; margin-top:3px;} .row input[type=date]{color-scheme:dark;} #monthPick{color-scheme:dark;}
+  .sum-row{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line);} .htotal{color:var(--good); white-space:nowrap;}
+  .note{font-size:12px; color:var(--ink-dim); margin-top:5px; line-height:1.4;} .note.warn{color:var(--z2);}
+  .tab-btn{padding:10px 2px !important; font-size:13px !important;} .log-item .info{min-width:0;} .block{margin-bottom:10px; width:100%;}
+
+  header{padding: 10px 4px 18px; text-align:center;}
+  header h1{font-size:19px; margin:0 0 2px; font-weight:700; letter-spacing:0.2px;}
+  header .sub{font-size:13px; color:var(--ink-dim);}
+
+  .summary{
+    background: linear-gradient(160deg, var(--panel-2), var(--panel));
+    border:1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom:16px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .summary .total-label{font-size:12px; color:var(--ink-dim); text-transform:uppercase; letter-spacing:0.08em;}
+  .summary .total-value{font-size:34px; font-weight:800; margin-top:2px; color:var(--good); font-variant-numeric: tabular-nums;}
+  .summary .count{font-size:13px; color:var(--ink-dim); text-align:right;}
+  .summary .count b{color:var(--ink); font-size:15px;}
+
+  .zone-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:16px;}
+  .zone-btn{
+    border:none; border-radius: var(--radius);
+    padding: 18px 8px 14px;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    color:#0d1013; font-weight:700;
+    cursor:pointer; transition: transform .08s ease;
+    font-family:inherit;
+  }
+  .zone-btn:active{transform: scale(0.95);}
+  .zone-btn .zlabel{font-size:12px; text-transform:uppercase; letter-spacing:0.06em; opacity:0.75;}
+  .zone-btn .zprice{font-size:22px; line-height:1.1;}
+  .zone-btn .zcount{font-size:11px; opacity:0.7; margin-top:2px;}
+  .z1{background: var(--z1);}
+  .z2{background: var(--z2);}
+  .z3{background: var(--z3);}
+
+  .section-title{font-size:13px; color:var(--ink-dim); text-transform:uppercase; letter-spacing:0.06em; margin: 18px 4px 8px;}
+
+  .log{display:flex; flex-direction:column; gap:8px;}
+  .log-item{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; display:flex; align-items:center; justify-content:space-between;
+  }
+  .log-item .dot{width:8px; height:8px; border-radius:50%; margin-right:10px; flex-shrink:0;}
+  .log-item .info{display:flex; align-items:center; flex:1;}
+  .log-item .z-name{font-weight:600; font-size:14px;}
+  .log-item .time{font-size:12px; color:var(--ink-dim); margin-left:8px;}
+  .log-item .price{font-weight:700; font-variant-numeric: tabular-nums; margin-right:10px;}
+  .log-item .del{
+    background:none; border:none; color:var(--ink-dim); font-size:18px; cursor:pointer;
+    padding: 2px 6px; line-height:1;
+  }
+  .log-item .del:active{color:#ff5c7a;}
+
+  .empty{color:var(--ink-dim); font-size:13px; text-align:center; padding: 24px 0;}
+
+  .actions{
+    position:fixed; bottom:0; left:0; right:0;
+    background: linear-gradient(180deg, rgba(20,24,28,0) 0%, var(--bg) 40%);
+    padding: 24px 16px 16px;
+    display:flex; justify-content:center;
+  }
+  .actions-inner{max-width:480px; width:100%; display:flex; gap:10px;}
+  .btn-secondary{
+    flex:1; background:var(--panel-2); color:var(--ink); border:1px solid var(--line);
+    border-radius: 12px; padding: 13px; font-size:14px; font-weight:600; cursor:pointer;
+    font-family:inherit;
+  }
+  .btn-secondary:active{background:var(--panel);}
+
+  .history-item{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;
+  }
+  .history-item .hdate{font-size:13px; color:var(--ink-dim);}
+  .history-item .htotal{font-weight:700; color:var(--good);}
+
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.55);
+    display:none; align-items:flex-end; justify-content:center; z-index:50;
+  }
+  .modal-overlay.open{display:flex;}
+  .modal{
+    background:var(--panel); border-radius: 18px 18px 0 0; padding:20px 20px 28px;
+    width:100%; max-width:480px; max-height:75vh; overflow-y:auto;
+  }
+  .modal h2{margin:0 0 14px; font-size:16px;}
+  .modal .close-modal{
+    display:block; width:100%; margin-top:14px; background:var(--panel-2); border:1px solid var(--line);
+    color:var(--ink); border-radius:12px; padding:12px; font-weight:600; cursor:pointer; font-family:inherit;
+  }
+  .toast{
+    position:fixed; top:16px; left:50%; transform:translateX(-50%);
+    background: var(--good); color:#0d1013; font-weight:700; font-size:13px;
+    padding: 10px 18px; border-radius: 999px; z-index:100; opacity:0; transition: opacity .25s ease;
+    pointer-events:none;
+  }
+  .toast.show{opacity:1;}
+
+  .tabs{
+    display:flex; gap:8px; margin-bottom:16px;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:4px;
+  }
+  .tab-btn{
+    flex:1; background:none; border:none; color:var(--ink-dim); font-weight:600; font-size:14px;
+    padding:10px; border-radius:9px; cursor:pointer; font-family:inherit;
+  }
+  .tab-btn.active{background:var(--panel-2); color:var(--ink);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  .quick-add{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px; margin-bottom:16px;
+  }
+  .quick-add-title{font-size:12px; color:var(--ink-dim); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:10px;}
+  .quick-add-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:10px;}
+  .quick-add-field{display:flex; flex-direction:column; gap:6px; align-items:center;}
+  .quick-add-field label{font-size:12px; color:var(--ink-dim);}
+  .quick-add-field input{
+    width:100%; text-align:center; background:var(--panel-2); border:1px solid var(--line);
+    color:var(--ink); border-radius:9px; padding:10px 4px; font-size:18px; font-weight:700;
+    font-family:inherit;
+  }
+  .quick-add-field input:focus{outline:1px solid var(--good);}
+  .quick-add-submit{
+    width:100%; background:var(--good); color:#0d1013; border:none; border-radius:10px;
+    padding:12px; font-weight:700; font-size:14px; cursor:pointer; font-family:inherit;
+  }
+  .quick-add-submit:active{opacity:0.85;}
+
+  .calc{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px;
+  }
+  .calc-display{
+    background:var(--panel-2); border-radius:12px; padding:20px 16px; margin-bottom:14px;
+    text-align:right;
+  }
+  .calc-expr{font-size:13px; color:var(--ink-dim); min-height:16px; overflow-x:auto; white-space:nowrap;}
+  .calc-value{font-size:36px; font-weight:800; font-variant-numeric: tabular-nums; margin-top:4px;
+    overflow-x:auto; white-space:nowrap;}
+  .calc-grid{display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;}
+  .calc-btn{
+    background:var(--panel-2); border:1px solid var(--line); color:var(--ink);
+    font-size:20px; font-weight:600; padding:16px 0; border-radius:12px; cursor:pointer;
+    font-family:inherit;
+  }
+  .calc-btn:active{transform:scale(0.95);}
+  .calc-btn.op{background:#2c3540; color:var(--good);}
+  .calc-btn.clear{background:#3a2430; color:#ff5c7a;}
+  .calc-btn.equals{background:var(--good); color:#0d1013; grid-row: span 2;}
+  .calc-btn.zero{grid-column: span 2;}
+
+  .shot-upload{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px; margin-bottom:16px; text-align:center;
+  }
+  .shot-upload input[type=file]{display:none;}
+  .shot-upload-label{
+    display:inline-block; background:var(--good); color:#0d1013; font-weight:700;
+    padding:12px 20px; border-radius:10px; cursor:pointer; font-size:14px;
+  }
+  .shot-hint{font-size:12px; color:var(--ink-dim); margin-top:10px; line-height:1.5;}
+  .shot-progress{font-size:13px; color:var(--ink-dim); margin-top:12px; min-height:18px;}
+
+  .review-title{font-size:13px; color:var(--ink-dim); text-transform:uppercase; letter-spacing:0.06em; margin:18px 4px 8px;}
+  .review-item{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; margin-bottom:8px;
+  }
+  .review-item.unresolved{border-color:#6b4a2a;}
+  .review-top{display:flex; align-items:flex-start; justify-content:space-between; gap:10px;}
+  .review-addr{font-size:13px; line-height:1.4; flex:1;}
+  .review-addr .street{font-weight:600;}
+  .review-zone-badge{
+    flex-shrink:0; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px;
+    color:#0d1013;
+  }
+  .review-zone-badge.zb1{background:var(--z1);}
+  .review-zone-badge.zb2{background:var(--z2);}
+  .review-zone-badge.zb3{background:var(--z3);}
+  .review-zone-badge.zbq{background:#5a5a5a; color:#eee;}
+  .review-actions{display:flex; gap:8px; margin-top:10px;}
+  .review-pick{
+    flex:1; border:1px solid var(--line); background:var(--panel-2); color:var(--ink);
+    border-radius:8px; padding:8px; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit;
+  }
+  .review-pick.z1{border-color:var(--z1);}
+  .review-pick.z2{border-color:var(--z2);}
+  .review-pick.z3{border-color:var(--z3);}
+  .review-del{background:none; border:none; color:var(--ink-dim); font-size:16px; cursor:pointer; padding:2px 4px;}
+  .review-summary{
+    display:flex; justify-content:space-between; align-items:center; margin:14px 0;
+    font-size:13px; color:var(--ink-dim);
+  }
+  .commit-btn{
+    width:100%; background:var(--good); color:#0d1013; border:none; border-radius:12px;
+    padding:14px; font-weight:700; font-size:14px; cursor:pointer; font-family:inherit; margin-bottom:8px;
+  }
+  .commit-btn:disabled{opacity:0.4;}
+  .clear-review-btn{
+    width:100%; background:var(--panel-2); border:1px solid var(--line); color:var(--ink-dim);
+    border-radius:12px; padding:11px; font-size:13px; cursor:pointer; font-family:inherit;
+  }
+</style>
+<link rel="icon" href="icon-192.png">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🛵 Учёт доставок</h1>
+    <div class="sub">Окинава · нажимай зону после каждой доставки</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="deliveries">Доставки</button>
+    <button class="tab-btn" data-tab="shots">Скрины</button>
+    <button class="tab-btn" data-tab="shifts">Смены</button>
+    <button class="tab-btn" data-tab="settings">Настройки</button>
+  </div>
+
+  <div class="tab-panel active" id="tab-deliveries">
+    <div class="summary">
+      <div>
+        <div class="total-label">Заработано за смену</div>
+        <div class="total-value" id="totalValue">0 ₽</div>
+      </div>
+      <div class="count">
+        Доставок за смену<br><b id="totalCount">0</b>
+      </div>
+    </div>
+
+    <div class="zone-grid">
+      <button class="zone-btn z1" data-zone="1">
+        <span class="zlabel">Зона 1</span>
+        <span class="zprice" id="price1">165 ₽</span>
+        <span class="zcount" id="cnt1">0 шт.</span>
+      </button>
+      <button class="zone-btn z2" data-zone="2">
+        <span class="zlabel">Зона 2</span>
+        <span class="zprice" id="price2">180 ₽</span>
+        <span class="zcount" id="cnt2">0 шт.</span>
+      </button>
+      <button class="zone-btn z3" data-zone="3">
+        <span class="zlabel">Зона 3</span>
+        <span class="zprice" id="price3">200 ₽</span>
+        <span class="zcount" id="cnt3">0 шт.</span>
+      </button>
+    </div>
+
+    <div class="quick-add">
+      <div class="quick-add-title">Вписать количество доставок сразу</div>
+      <div class="quick-add-grid">
+        <div class="quick-add-field">
+          <label for="qa1">Зона 1</label>
+          <input type="number" id="qa1" min="0" inputmode="numeric" placeholder="0">
+        </div>
+        <div class="quick-add-field">
+          <label for="qa2">Зона 2</label>
+          <input type="number" id="qa2" min="0" inputmode="numeric" placeholder="0">
+        </div>
+        <div class="quick-add-field">
+          <label for="qa3">Зона 3</label>
+          <input type="number" id="qa3" min="0" inputmode="numeric" placeholder="0">
+        </div>
+      </div>
+      <button class="quick-add-submit" id="quickAddBtn">Добавить в смену</button>
+    </div>
+
+    <div class="section-title">Доставки за текущую смену</div>
+    <div class="log" id="logList"></div>
+    <div class="empty" id="emptyState">Пока нет доставок. Нажми на зону выше, когда доставишь заказ.</div>
+
+    <div class="actions">
+      <div class="actions-inner">
+        <button class="btn-secondary" id="historyBtn">Смены и итог</button>
+        <button class="btn-secondary" id="endShiftBtn">Завершить смену</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tab-shots">
+    <div class="shot-upload">
+      <input type="file" id="shotInput" accept="image/*" multiple>
+      <label class="shot-upload-label" for="shotInput">📷 Загрузить скрины доставок</label>
+      <div class="shot-hint">Можно длинный скрин промоткой: программа сама разрежет его по промежуткам между заказами. Дубли убираются по номеру заказа. Нечитаемое помечается «?».</div>
+      <div class="shot-progress" id="shotProgress"></div>
+      <span class="note" id="debugBtn" style="display:none; text-decoration:underline;">Показать распознанный текст</span>
+    </div>
+    <div id="reviewSection">
+      <div class="review-title" id="foundCount"></div>
+      <div id="reviewList"></div>
+      <button class="clear-review-btn block" id="addManual">+ Добавить заказ вручную</button>
+      <button class="clear-review-btn block" id="acceptHints">Принять подсказки по улицам из списка</button>
+      <div class="review-summary" id="reviewSummary"></div>
+      <button class="commit-btn" id="commitShotsBtn">Добавить в смену</button>
+      <button class="clear-review-btn" id="clearReviewBtn">Очистить список</button>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tab-shifts">
+    <input type="month" id="monthPick" class="block">
+    <div class="quick-add" id="monthSummary"></div>
+    <button class="commit-btn" id="addShift">+ Добавить смену вручную</button>
+    <div id="historyList"></div>
+  </div>
+  <div class="tab-panel" id="tab-settings">
+    <div class="quick-add">
+      <div class="quick-add-title">Ставки, ₽</div>
+      <div class="quick-add-grid"><div class="quick-add-field"><label for="rate1">Зона 1</label><input type="number" id="rate1" inputmode="numeric"></div><div class="quick-add-field"><label for="rate2">Зона 2</label><input type="number" id="rate2" inputmode="numeric"></div><div class="quick-add-field"><label for="rate3">Зона 3</label><input type="number" id="rate3" inputmode="numeric"></div></div>
+      <div class="quick-add-title">Час и доп. выезд, ₽</div>
+      <div class="row"><label class="field">Час<input type="number" id="hourRate" inputmode="numeric"></label><label class="field">Доп. выезд<input type="number" id="extraRate" inputmode="numeric"></label></div>
+      <div class="quick-add-title">Обрезка скрина, %</div>
+      <div class="row"><label class="note" for="cropTop">сверху</label><input type="number" id="cropTop"><label class="note" for="cropBottom">снизу</label><input type="number" id="cropBottom"></div>
+      <button class="quick-add-submit" id="saveSettings">Сохранить</button>
+    </div>
+    <div class="quick-add">
+      <div class="quick-add-title">Резервная копия</div>
+      <button class="clear-review-btn block" id="exportBtn">Скачать копию</button>
+      <label class="clear-review-btn block" style="display:block;text-align:center">Загрузить копию<input type="file" id="importInput" accept=".json" hidden></label>
+    </div>
+    <div class="quick-add">
+      <div class="quick-add-title">Вся улица в одной зоне</div>
+      <select id="ruleStreet" class="block"></select>
+      <div class="review-actions" style="margin:0 0 10px"><button class="review-pick rule-zone z1 on" data-zone="1">Зона 1</button><button class="review-pick rule-zone z2 on" data-zone="2">Зона 2</button><button class="review-pick rule-zone z3 on" data-zone="3">Зона 3</button></div>
+      <div class="log" id="ruleList"></div>
+    </div>
+    <button class="commit-btn" id="visitedBtn">📋 Все адреса, где я был</button>
+    <textarea id="visitedBox" class="block" readonly style="display:none; background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:9px;"></textarea>
+    <div class="section-title">Справочник адресов: <span id="dirCount">0</span></div>
+    <input id="dirSearch" class="block" placeholder="Поиск по улице">
+    <div class="log" id="dirList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const COLORS = {1:'#4d8dff', 2:'#ff9d4d', 3:'#ff5c7a'};
+
+// Списки улиц из прежней версии: теперь это только ПОДСКАЗКИ зоны
+const SEED_STREETS = {
+  1: ['аделя кутуя','победы','тулпар','габдуллы кариева','шуртыгина','седова','степана разина','наки исанбета','гвардейская','гастелло','волочаевская','аэропортовская','мансура хасанова','курская','бухарская','спортивная','макаренко','аграрная','альберта камалеева'],
+  2: ['космонавтов','юнуса ахметзянова','разведчика ахмерова','петра полушкина','назиба жиганова','сеченова','петра алексеева','сибирский переулок','сабира ахтямова','николая ершова','патриса лумумбы'],
+  3: ['заря','8 марта','журналистов','сибирский тракт','александра попова','краснооктябрьская','сергея лазо','академика кирпичникова','уфимская','беговая','зенитная','ново-азинская','кавалерийская','дружбы','академика губкина','каспийская','оборонная','пионерская','троицкий лес'],
+};
+// Конкретные дома из прежней версии: сразу в справочнике
+const SEED_HOUSES = {'аграрная|2':2,'аграрная|52':1,'николая ершова|65б/1':3,'николая ершова|65б/2':3,'николая ершова|65б/3':3,'николая ершова|65в':3,
+  'патриса лумумбы|46':1,'патриса лумумбы|48':1,'патриса лумумбы|50':1,'альберта камалеева|27а':2};
+
+let settings = { rates:{1:165,2:180,3:200}, hourRate:156, extraRate:150, cropTop:0, cropBottom:0 };
+let directory = {};          // "улица|дом" -> зона
+let streetRules = {};        // улица -> зона для любого дома
+let learnedStreets = {};     // из прежней версии, только подсказки
+let currentShift = { startedAt: Date.now(), deliveries: [] };
+let history = [];
+let review = [];
+let stats = { dupes: 0 };
+
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => n.toLocaleString('ru-RU') + ' ₽';
+
+// ---------- Хранилище ----------
+const store = {
+  async get(k) {
+    if (window.storage) { try { const r = await window.storage.get(k); return r && r.value ? JSON.parse(r.value) : null; } catch (e) { return null; } }
+    try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+  },
+  async set(k, v) {
+    try {
+      if (window.storage) await window.storage.set(k, JSON.stringify(v));
+      else localStorage.setItem(k, JSON.stringify(v));
+      return true;
+    } catch (e) { console.error(e); showToast('Ошибка сохранения!'); return false; }
+  }
+};
+const saveShift = () => store.set('current_shift', currentShift);
+const saveReview = () => store.set('review_draft', review);
+
+// ---------- Адреса ----------
+const norm = s => String(s || '').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+
+function parseAddress(raw) {
+  let s = norm(raw).replace(/‚/g, ',');
+  if (!s || s.includes('?')) return null;
+  s = s.replace(/(^|[\s,])(кв|квартира|под|подъезд|эт|этаж|домофон|офис)(?![а-я])\.?.*$/, '');
+  s = s.replace(/(^|[\s,])(россия|республика татарстан|татарстан|г\.\s*казань|город казань|казань)(?![а-я])/g, '$1');
+  let corp = '';
+  s = s.replace(/[\s,]+(корпус|корп\.?|к\.?)\s*(\d+[а-я]?)(?![а-я0-9])/, (m,a,n) => { corp = 'к' + n; return ''; });
+  s = s.replace(/[\s,]+[а-я-]+ район(?![а-я])/g, '').replace(/(\d)([abcekv])(?![a-z])/g, (m,n,l) => n + ({a:'а',b:'в',c:'с',e:'е',k:'к',v:'в'})[l]);
+  s = s.replace(/(\d[а-я]?к)([зоl|i])(?![а-яa-z0-9])/g, (m,p,c) => p + ({'з':'3','о':'0','l':'1','|':'1','i':'1'})[c]);
+  const H = '(\\d+[а-я]?(?:к\\d+)?(?:\\/\\d+[а-я]?)?)';
+  let m = s.match(new RegExp('(?:^|[\\s,])(?:дом|д\\.?)\\s*' + H + '(?![а-я0-9])'))
+       || s.match(new RegExp('[\\s,]+' + H + '[\\s,.]*$'));
+  if (!m) return null;
+  let street = s.slice(0, m.index);
+  street = street.replace(/(^|[\s,.])(улица|ул|проспект|просп|пр-кт|пр-т|пр)(?![а-я-])\.?/g, '$1')
+                 .replace(/[.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!/[а-яa-z]{3}/.test(street)) return null;
+  const house = m[1] + corp;
+  return { street, house, key: street + '|' + house };
+}
+function formatKey(key) {
+  const [street, house] = key.split('|');
+  const name = street.replace(/(^|[\s-])([а-яa-z])/g, (m,a,b) => a + b.toUpperCase())
+    .replace(/ (Переулок|Тракт|Лес|Марта)(?=$|\s)/g, m => m.toLowerCase());
+  return name + ', д. ' + house.replace(/^(\d+)(?!к\d)([а-я])/, (m,n,l) => n + l.toUpperCase());
+}
+function distance(a, b) {
+  let prev = [...Array(b.length+1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function streetZones(street) {
+  const zones = new Set();
+  for (const z of [1,2,3]) if (SEED_STREETS[z].includes(street)) zones.add(z);
+  if (learnedStreets[street]) zones.add(learnedStreets[street]);
+  return [...zones];
+}
+// Подсказка для нового адреса. Зона сама НЕ ставится.
+function suggest(a) {
+  const same = Object.keys(directory).filter(k => k.startsWith(a.street + '|'));
+  if (same.length) {
+    const num = k => parseInt(k.split('|')[1], 10);
+    same.sort((x,y) => Math.abs(num(x)-parseInt(a.house,10)) - Math.abs(num(y)-parseInt(a.house,10)));
+    return { zone: directory[same[0]], why: 'соседний дом: ' + formatKey(same[0]) };
+  }
+  const exact = streetZones(a.street);
+  if (exact.length) return { zone: exact[0], why: 'улица из списка', fromList: true };
+  if (a.street.length < 5) return null;
+  const known = [...Object.keys(directory).map(k => k.split('|')[0]), ...SEED_STREETS[1], ...SEED_STREETS[2], ...SEED_STREETS[3]];
+  const near = known.find(s => distance(s, a.street) <= (a.street.length > 9 ? 2 : 1));
+  if (!near) return null;
+  const k = Object.keys(directory).find(k => k.startsWith(near + '|'));
+  const zone = streetZones(near)[0] || (k && directory[k]);
+  return zone ? { zone, why: 'похожая улица: ' + formatKey(near + '|…').replace(', д. …','') } : null;
+}
+function resolve(o) {
+  const a = parseAddress(o.address);
+  o.key = a ? a.key : null;
+  if (a) o.address = formatKey(a.key);
+  if (!o.manualZone) o.zone = (a && (directory[a.key] || streetRules[a.street])) || o.screenZone || null;
+  o.hint = (!o.zone && a) ? suggest(a) : null;
+}
+
+// ---------- Разбор распознанного текста (без догадок) ----------
+const MIN_CONF = 55;
+function parseLines(lines) {
+  const orders = [];
+  let cur = null, pendingTime = null;
+  const fresh = () => { cur = { number:'?', address:'?', time:'?', has:{} }; if (pendingTime) { cur.time = pendingTime; cur.has.time = true; pendingTime = null; } orders.push(cur); };
+  const put = (field, value) => {
+    if (!cur || cur.has[field]) fresh();
+    cur[field] = value; cur.has[field] = true;
+  };
+  let screenZone = null;
+  for (const line of lines) {
+    const words = line.words && line.words.length ? line.words : [{ text: line.text, confidence: line.confidence ?? 100 }];
+    let text = words.map(w => w.text).join(' ').trim();
+    const zm = norm(text).match(/зона обслуживания\s*([123])/);
+    if (zm) { screenZone = +zm[1]; continue; }
+    const safe = words.map(w => (w.confidence ?? 100) < MIN_CONF ? '?' : w.text).join(' ');
+
+    const tm = text.match(/(?<!\d)([01]?\d|2[0-3]):[0-5]\d(?!\d)/);
+    let time = null;
+    if (tm) time = safe.includes(tm[0]) ? tm[0] : '?';
+
+    let rest = text.replace(/\d{1,2}:\d{2}/g, ' ').replace(/\d{1,2}\.\d{2}\.\d{2,4}/g, ' ');
+    const nm = rest.match(/(?:№|#|заказ\s*(?:№|#|n[o°]?)?)\s*([0-9][0-9-]{2,}[0-9])/i)
+            || rest.match(/^\s*([0-9]{4,}(?:-[0-9]{3,})?|[0-9]{3,}-[0-9]{3,})(?![0-9])(?!\s*(?:₽|руб))/);
+    const isAddr = !nm && (/(^|[\s,])(ул\.?|улица|пр-т|пр-кт|просп\.?|проспект|переулок|тракт|бульвар|д\.)(?![а-яё])/i.test(text)
+      || (parseAddress(text) && streetZones(parseAddress(text).street).length));
+
+    if (nm) put('number', safe.includes(nm[1]) ? nm[1] : '?');
+    if (isAddr) put('address', safe.replace(/\d{1,2}:\d{2}/g,'').trim() || '?');
+    if (time) {
+      if (!cur) pendingTime = time;
+      else if (!cur.has.time) { cur.time = time; cur.has.time = true; }
+      else pendingTime = time;
+    }
+  }
+  // экран одного заказа с зоной
+  if (screenZone) {
+    if (!orders.length) fresh();
+    if (orders.length === 1) orders[0].screenZone = screenZone;
+  }
+  return orders.map(({has, ...o}) => o);
+}
+
+// ---------- Список на проверку ----------
+const numKey = n => (n && !String(n).includes('?')) ? String(n).replace(/\D/g,'') : '';
+function addToReview(found) {
+  const done = new Set(currentShift.deliveries.map(d => numKey(d.number)).filter(Boolean));
+  for (const o of found) {
+    const n = numKey(o.number);
+    if (n && done.has(n)) { stats.dupes++; continue; }
+    const twin = n && review.find(r => numKey(r.number) === n);
+    if (twin) {
+      stats.dupes++;
+      for (const f of ['address','time']) if (String(twin[f]).includes('?') && !String(o[f]).includes('?')) twin[f] = o[f];
+      twin.screenZone = twin.screenZone || o.screenZone;
+      resolve(twin);
+      continue;
+    }
+    const rec = { id: uid(), zone: null, manualZone: false, ...o };
+    resolve(rec);
+    review.push(rec);
+  }
+}
+function warnings(o) {
+  const w = [];
+  if (!numKey(o.number)) w.push('нет номера, дубль не проверить');
+  if (o.address !== '?' && o.time !== '?' && review.some(r => r !== o && r.address === o.address && r.time === o.time)) w.push('возможный дубль: тот же адрес и время');
+  if (numKey(o.number) && review.some(r => r !== o && numKey(r.number) === numKey(o.number))) w.push('номер повторяется');
+  if (numKey(o.number) && history.some(h => (h.deliveries||[]).some(d => numKey(d.number) === numKey(o.number)))) w.push('этот номер уже есть в прошлой смене');
+  if (!o.key) w.push('адрес не разобран (нужны улица и дом), не запомнится');
+  return w;
+}
+function renderReview() {
+  $('reviewSection').style.display = 'block';
+  $('foundCount').textContent = 'Найдено заказов: ' + review.length + (stats.dupes ? ' · дублей убрано: ' + stats.dupes : '');
+  $('reviewList').innerHTML = review.map((o, i) => `
+    <div class="review-item${o.zone ? '' : ' unresolved'}" data-id="${o.id}">
+      <div class="row"><b>${i+1}.</b>
+        <input data-f="number" value="${esc(o.number)}" placeholder="номер">
+        <input data-f="time" value="${esc(o.time)}" placeholder="время" class="short">
+      </div>
+      <input data-f="address" value="${esc(o.address)}" placeholder="Улица, дом">
+      <div class="review-actions">${[1,2,3].map(z => `<button class="review-pick z${z}${o.zone===z?' on':''}" data-zone="${z}">Зона ${z}</button>`).join('')}</div>
+      ${o.hint ? `<div class="note">Подсказка: зона ${o.hint.zone} (${esc(o.hint.why)})</div>` : ''}
+      ${warnings(o).map(w => `<div class="note warn">⚠ ${esc(w)}</div>`).join('')}
+      <div style="text-align:right"><button class="review-del">Удалить ✕</button></div>
+    </div>`).join('');
+  const ready = review.filter(o => o.zone);
+  const sum = ready.reduce((s,o) => s + settings.rates[o.zone], 0);
+  $('reviewSummary').innerHTML = `<span>С зоной: <b>${ready.length}</b> из ${review.length}</span><span>Сумма: <b>${money(sum)}</b></span>`;
+  $('commitShotsBtn').disabled = !ready.length;
+  $('acceptHints').style.display = review.some(o => !o.zone && o.hint && o.hint.fromList) ? 'block' : 'none';
+}
+function setZone(o, zone) {
+  o.zone = zone; o.manualZone = true; o.hint = null;
+  // тот же новый адрес в этом списке получает ту же зону
+  if (o.key) review.forEach(r => { if (r.key === o.key && !r.zone) { r.zone = zone; r.manualZone = true; r.hint = null; } });
+}
+async function commitReview() {
+  const ready = review.filter(o => o.zone);
+  if (!ready.length) return;
+  const now = Date.now();
+  let sum = 0;
+  for (const o of ready) {
+    const price = settings.rates[o.zone];
+    currentShift.deliveries.push({ id: uid(), zone: o.zone, price, ts: now, number: o.number, address: o.address, time: o.time });
+    // дом, совпадающий с правилом улицы, отдельно не запоминаем
+    if (o.key && (directory[o.key] || streetRules[o.key.split('|')[0]] !== o.zone)) directory[o.key] = o.zone;
+    sum += price;
+  }
+  review = review.filter(o => !o.zone);
+  if (!review.length) stats.dupes = 0;
+  await saveShift(); await store.set('directory', directory); await saveReview();
+  render(); renderReview(); renderSettings();
+  showToast(`Добавлено ${ready.length} шт. (+${money(sum)})`);
+}
+
+// ---------- Смена ----------
+function showToast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1600);
+}
+function render() {
+  const d = currentShift.deliveries;
+  $('totalValue').textContent = money(d.reduce((s,x) => s + x.price, 0));
+  $('totalCount').textContent = d.length;
+  for (const z of [1,2,3]) {
+    $('cnt'+z).textContent = d.filter(x => x.zone === z).length + ' шт.';
+    $('price'+z).textContent = money(settings.rates[z]);
+  }
+  $('emptyState').style.display = d.length ? 'none' : 'block';
+  $('logList').innerHTML = [...d].sort((a,b) => b.ts - a.ts).map(x => `
+    <div class="log-item">
+      <div class="info"><span class="dot" style="background:${COLORS[x.zone]}"></span>
+        <div><span class="z-name">Зона ${x.zone}</span><span class="time">${esc(x.time && x.time !== '?' ? x.time : new Date(x.ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}))}</span>
+        ${x.address ? `<div class="note">${esc(x.number)} · ${esc(x.address)}</div>` : ''}</div></div>
+      <span class="price">${money(x.price)}</span><button class="del" data-id="${esc(x.id)}">✕</button>
+    </div>`).join('');
+}
+function addDeliveries(zone, n) {
+  for (let i = 0; i < n; i++) currentShift.deliveries.push({ id: uid(), zone, price: settings.rates[zone], ts: Date.now() });
+}
+async function endShift() {
+  const d = currentShift.deliveries;
+  if (!d.length) return showToast('Смена пуста');
+  if (!confirm('Завершить смену и сохранить в историю?')) return;
+  const rec = { id:'shift-'+Date.now(), date: shiftDay(d[0].ts), hours:0, extras:0, hourRate: settings.hourRate, extraRate: settings.extraRate, startedAt: currentShift.startedAt, endedAt: Date.now(),
+    total: d.reduce((s,x) => s + x.price, 0), count: d.length,
+    byZone: Object.fromEntries([1,2,3].map(z => [z, d.filter(x => x.zone === z).length])), deliveries: d };
+  const next = [rec, ...history];
+  if (!await store.set('shift_history', next)) return; // смену не очищаем
+  history = next;
+  currentShift = { startedAt: Date.now(), deliveries: [] };
+  await saveShift(); render(); month = rec.date.slice(0,7); openShifts(); showToast('Смена сохранена. Впиши часы');
+}
+// ---------- Смены и итог за месяц ----------
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+// до 5 утра считаем предыдущим днём
+const shiftDay = ts => isoDay(new Date(ts - 5*3600*1000));
+const rub = n => money(Math.round(n*100)/100);
+let month = isoDay(new Date()).slice(0,7);
+function fixShift(h) {
+  h.date = h.date || shiftDay((h.deliveries && h.deliveries[0] && h.deliveries[0].ts) || h.endedAt || h.startedAt);
+  h.hours = h.hours || 0; h.extras = h.extras || 0;
+  h.hourRate = h.hourRate || settings.hourRate; h.extraRate = h.extraRate || settings.extraRate;
+  return h;
+}
+const hourPay = h => h.hours * h.hourRate, extraPay = h => h.extras * h.extraRate;
+const shiftSum = h => h.total + hourPay(h) + extraPay(h);
+const saveHistory = () => store.set('shift_history', history);
+function openShifts() { document.querySelector('[data-tab=shifts]').click(); }
+function renderSummary() {
+  const list = history.filter(h => h.date.startsWith(month));
+  const add = f => list.reduce((s,h) => s + f(h), 0);
+  const title = new Date(month + '-15').toLocaleDateString('ru-RU', { month:'long', year:'numeric' });
+  const noHours = list.filter(h => !h.hours).length;
+  const line = (name, qty, sum) => `<div class="sum-row"><div>${name}<div class="note">${qty}</div></div><b>${rub(sum)}</b></div>`;
+  $('monthSummary').innerHTML = `<div class="quick-add-title">${esc(title)} · смен: ${list.length}</div>
+    ${line('За часы', (Math.round(add(h => h.hours)*100)/100).toLocaleString('ru-RU') + ' ч', add(hourPay))}
+    ${line('За доставки', `${add(h => h.count)} шт. (зона 1: ${add(h => h.byZone[1])} · зона 2: ${add(h => h.byZone[2])} · зона 3: ${add(h => h.byZone[3])})`, add(h => h.total))}
+    ${line('Доп. выезды', add(h => h.extras) + ' шт.', add(extraPay))}
+    <div class="sum-row"><b>ИТОГО</b><b class="htotal" style="font-size:22px">${rub(add(shiftSum))}</b></div>
+    ${noHours ? `<div class="note warn">⚠ Не вписаны часы в сменах: ${noHours}</div>` : ''}
+    ${currentShift.deliveries.length ? `<div class="note">Текущая смена (${currentShift.deliveries.length} дост.) войдёт в итог после «Завершить смену».</div>` : ''}`;
+}
+function renderHistory() {
+  $('monthPick').value = month;
+  renderSummary();
+  const list = history.filter(h => h.date.startsWith(month)).sort((a,b) => b.date.localeCompare(a.date));
+  $('historyList').innerHTML = list.length ? list.map(h => `
+    <div class="review-item" data-id="${esc(h.id)}">
+      <div class="row"><input type="date" data-f="date" value="${esc(h.date)}"><b class="htotal">${rub(shiftSum(h))}</b></div>
+      <div class="row"><label class="field">Часы<input type="number" step="0.5" min="0" inputmode="decimal" data-f="hours" value="${h.hours || ''}"></label>
+        <label class="field">Доп. выезды<input type="number" min="0" inputmode="numeric" data-f="extras" value="${h.extras || ''}"></label></div>
+      ${h.manual ? `<div class="row">${[1,2,3].map(z => `<label class="field">Зона ${z}, шт.<input type="number" min="0" inputmode="numeric" data-f="z${z}" value="${+h.byZone[z] || ''}"></label>`).join('')}</div>`
+        : `<div class="note">Доставок: ${+h.count} (зона 1: ${+h.byZone[1]} · зона 2: ${+h.byZone[2]} · зона 3: ${+h.byZone[3]}) = ${rub(h.total)}</div>`}
+      <div style="text-align:right"><button class="review-del">Удалить смену ✕</button></div>
+    </div>`).join('') : '<div class="empty">В этом месяце смен нет</div>';
+}
+function editShift(id, field, value) {
+  const h = history.find(x => x.id === id);
+  if (field === 'date') { if (!value) return renderHistory(); h.date = value; month = value.slice(0,7); }
+  else if (field[0] === 'z') {
+    const z = field[1];
+    h.zoneRates = h.zoneRates || { ...settings.rates };
+    h.byZone[z] = Math.max(0, parseInt(value,10) || 0);
+    h.count = h.byZone[1] + h.byZone[2] + h.byZone[3];
+    h.total = [1,2,3].reduce((s,k) => s + h.byZone[k] * h.zoneRates[k], 0);
+  } else h[field] = Math.max(0, Number(value) || 0);
+  saveHistory();
+}
+
+// ---------- Настройки, справочник, копия ----------
+// Все адреса из истории и текущей смены, с числом поездок
+function visitedText() {
+  const seen = new Map();
+  for (const d of [...history.flatMap(h => h.deliveries || []), ...currentShift.deliveries]) {
+    if (!d.address || d.address === '?') continue;
+    const a = parseAddress(d.address), k = a ? a.key : norm(d.address);
+    const r = seen.get(k) || { name: a ? formatKey(a.key) : d.address, zone: d.zone, n: 0 };
+    r.n++; r.zone = d.zone; seen.set(k, r);
+  }
+  return [...seen.values()].sort((x,y) => x.name.localeCompare(y.name, 'ru', { numeric: true }))
+    .map(r => `${r.name} — зона ${r.zone}, раз: ${r.n}`).join('\n');
+}
+async function showVisited() {
+  const text = visitedText();
+  if (!text) return showToast('Пока нет доставок с адресами');
+  const box = $('visitedBox');
+  box.value = text; box.style.display = 'block'; box.rows = 14;
+  try { await navigator.clipboard.writeText(text); showToast('Список скопирован'); }
+  catch (e) { box.select(); showToast('Выдели и скопируй текст'); }
+}
+const streetName = st => formatKey(st + '|').replace(', д. ', '');
+function renderStreetRules() {
+  const known = [...new Set([...Object.keys(directory).map(k => k.split('|')[0]), ...SEED_STREETS[1], ...SEED_STREETS[2], ...SEED_STREETS[3]])]
+    .filter(st => !streetRules[st]).sort((a,b) => a.localeCompare(b, 'ru'));
+  $('ruleStreet').innerHTML = '<option value="">Выбери улицу</option>' + known.map(st => `<option value="${esc(st)}">${esc(streetName(st))}</option>`).join('');
+  $('ruleList').innerHTML = Object.keys(streetRules).sort().map(st => `
+    <div class="log-item" data-street="${esc(st)}" style="border-left:6px solid ${COLORS[streetRules[st]]}">
+      <div class="info">${esc(streetName(st))}: любой дом</div>
+      <span class="review-zone-badge zb${streetRules[st]}">Зона ${streetRules[st]}</span><button class="del">✕</button></div>`).join('');
+}
+async function addStreetRule(zone) {
+  const st = $('ruleStreet').value;
+  if (!st) return showToast('Сначала выбери улицу');
+  const other = Object.keys(directory).filter(k => k.startsWith(st + '|') && directory[k] !== zone);
+  if (other.length && confirm('Есть дома с другой зоной:\n' + other.map(k => formatKey(k) + ' — зона ' + directory[k]).join('\n') + '\n\nОК — сделать им тоже зону ' + zone + '. Отмена — оставить исключениями.')) {
+    other.forEach(k => delete directory[k]);
+    await store.set('directory', directory);
+  }
+  streetRules[st] = zone;
+  await store.set('street_rules', streetRules);
+  review.forEach(o => { if (!o.manualZone) resolve(o); });
+  await saveReview(); renderReview(); renderSettings(); showToast('Запомнил');
+}
+function renderSettings() {
+  renderStreetRules();
+  for (const z of [1,2,3]) $('rate'+z).value = settings.rates[z];
+  $('hourRate').value = settings.hourRate; $('extraRate').value = settings.extraRate;
+  $('cropTop').value = settings.cropTop; $('cropBottom').value = settings.cropBottom;
+  const q = norm($('dirSearch').value);
+  const keys = Object.keys(directory).filter(k => norm(formatKey(k)).includes(q)).sort();
+  $('dirCount').textContent = Object.keys(directory).length;
+  $('dirList').innerHTML = keys.map(k => `
+    <div class="log-item" data-key="${esc(k)}" style="border-left:6px solid ${COLORS[directory[k]]}"><div class="info">${esc(formatKey(k))}</div>
+      <select class="z${directory[k]}" style="color:#0d1013; font-weight:700">${[1,2,3].map(z => `<option value="${z}"${directory[k]===z?' selected':''}>Зона ${z}</option>`).join('')}</select>
+      <button class="del">✕</button></div>`).join('');
+}
+function exportData() {
+  const blob = new Blob([JSON.stringify({ settings, streetRules, directory, learnedStreets, currentShift, history, review }, null, 1)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'dostavki-kopiya-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+async function importData(file) {
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d.directory || !Array.isArray(d.history) || !d.currentShift) throw new Error('format');
+    if (!confirm('Заменить все данные данными из копии?')) return;
+    settings = { ...settings, ...d.settings }; directory = d.directory; streetRules = d.streetRules || streetRules; learnedStreets = d.learnedStreets || {};
+    currentShift = d.currentShift; history = d.history.map(fixShift); review = d.review || [];
+    await store.set('settings', settings); await store.set('directory', directory); await store.set('street_rules', streetRules);
+    await store.set('learned_streets', learnedStreets); await store.set('shift_history', history);
+    await saveShift(); await saveReview();
+    render(); renderReview(); renderSettings(); showToast('Копия загружена');
+  } catch (e) { showToast('Не получилось прочитать копию'); }
+}
+
+// ---------- Картинка и распознавание ----------
+// Ищем карточки заказов: строки пикселей цвета фона = промежуток между карточками
+function findBands(d, W, H) {
+  const bg = [d[0], d[1], d[2]];
+  const sx = 4 * Math.max(1, Math.round(W / 400));
+  const bands = [];
+  let start = -1;
+  for (let y = 0; y <= H; y++) {
+    let busy = 0, total = 0;
+    if (y < H) for (let x = Math.round(W*.08)*4; x < W*.92*4; x += sx) {
+      const i = y*W*4 + x; total++;
+      if (Math.abs(d[i]-bg[0]) + Math.abs(d[i+1]-bg[1]) + Math.abs(d[i+2]-bg[2]) > 30) busy++;
+    }
+    const filled = y < H && busy > total * .02;
+    if (filled && start < 0) start = y;
+    if (!filled && start >= 0) { bands.push([start, y]); start = -1; }
+  }
+  return bands;
+}
+// Запасной вариант (не список карточек): части, разрез по самой однотонной строке
+function findParts(d, W, H) {
+  const max = Math.round(W * 2.2), out = [];
+  const spread = y => { let lo = 255, hi = 0; for (let x = 0; x < W; x += 3) { const v = d[(y*W+x)*4+1]; if (v < lo) lo = v; if (v > hi) hi = v; } return hi - lo; };
+  let y = 0;
+  while (H - y > max) {
+    let cut = y + max, best = 256;
+    for (let k = y + max; k > y + max*.6; k--) { const v = spread(k); if (v < best) { best = v; cut = k; } if (v < 8) break; }
+    out.push([y, cut]); y = cut;
+  }
+  out.push([y, H]);
+  return out;
+}
+function loadImage(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+    img.onerror = fail; img.src = url;
+  });
+}
+// Увеличиваем кусок и делаем тёмный текст на светлом фоне
+function renderPiece(img, y, h, x = 0, w = img.width) {
+  const scale = Math.max(1, Math.min(3, 1200 / img.width)), pad = 20;
+  const c = document.createElement('canvas');
+  c.width = Math.round(w*scale) + pad*2; c.height = Math.round(h*scale) + pad*2;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, x, y, w, h, pad, pad, c.width - pad*2, c.height - pad*2);
+  const data = ctx.getImageData(pad, pad, c.width - pad*2, c.height - pad*2), d = data.data;
+  let mean = 0;
+  for (let i = 0; i < d.length; i += 4) mean += d[i];
+  const dark = mean / (d.length/4) < 128;
+  for (let i = 0; i < d.length; i += 4) {
+    let v = .299*d[i] + .587*d[i+1] + .114*d[i+2];
+    if (dark) v = 255 - v;
+    d[i] = d[i+1] = d[i+2] = Math.max(0, Math.min(255, (v-128)*1.3+128));
+  }
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.putImageData(data, pad, pad);
+  return c;
+}
+async function splitImage(file) {
+  const img = await loadImage(file);
+  const top = Math.round(img.height * settings.cropTop / 100);
+  const bottom = img.height - Math.round(img.height * settings.cropBottom / 100);
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  // карточка заметно выше 15% ширины; мелкие полосы (статус-бар, жесты) отбрасываем
+  let pieces = findBands(d, c.width, c.height).filter(([a,b]) => b-a > c.width*.15 && b-a < c.width*.6 && b > top && a < bottom);
+  const cards = pieces.length >= 2;
+  if (!cards) pieces = findParts(d, c.width, c.height).map(([a,b]) => [Math.max(a,top), Math.min(b,bottom)]).filter(([a,b]) => b > a);
+  return { img, cards, pieces };
+}
+
+// Номер и время читаем отдельными вырезами: так точнее
+const cardZones = (img, a, b) => ({
+  number: renderPiece(img, a, (b-a)*.47, img.width*.06, img.width*.44),
+  time: renderPiece(img, a, (b-a)*.47, img.width*.78, img.width*.17),
+});
+// Два чтения номера разошлись — не выбираем, ставим «?»
+function mergeCard(o, numText, timeText) {
+  const n = (numText.match(/\d{4,7}/) || [])[0], t = (timeText.match(/([01]?\d|2[0-3]):[0-5]\d/) || [])[0];
+  if (n) o.number = (o.number === '?' || o.number === n) ? n : '?';
+  if (t) o.time = t;
+  return o;
+}
+
+// Одна карточка = один заказ
+function parseCard(lines) {
+  let number = '?', time = '?';
+  const addr = [];
+  for (const line of lines) {
+    const words = line.words && line.words.length ? line.words : [{ text: line.text, confidence: line.confidence ?? 100 }];
+    let text = words.map(w => w.text).join(' ').trim();
+    let safe = words.map(w => (w.confidence ?? 100) < MIN_CONF ? '?' : w.text).join(' ').trim();
+    const tm = text.match(/(?<!\d)([01]?\d|2[0-3]):[0-5]\d(?!\d)/);
+    if (tm) {
+      if (safe.includes(tm[0])) time = tm[0];
+      text = text.replace(tm[0], ' '); safe = safe.replace(tm[0], ' ');
+    }
+    if (/наличн|картой|онлайн|₽|\d,\d\d/i.test(text)) continue;
+    const nm = text.match(/(?<![\d,.а-яё])\d{4,7}(?![\d,.а-яё])/i);
+    if (number === '?' && !addr.length && nm) { if (safe.includes(nm[0])) number = nm[0]; continue; }
+    if ((text.match(/[а-яё]/gi) || []).length >= 3) addr.push(safe.trim());
+  }
+  return { number, time, address: addr.join(' ').replace(/\s+/g,' ') || '?' };
+}
+
+let ocrLog = [];
+async function handleShots(files) {
+  const p = $('shotProgress');
+  if (!files.length) return;
+  if (typeof Tesseract === 'undefined') { p.textContent = 'Распознавание не загрузилось. Нужен интернет, обнови страницу.'; return; }
+  let worker, failed = [], cardsTotal = 0;
+  ocrLog = [];
+  try {
+    p.textContent = 'Запускаю распознавание...';
+    worker = await Tesseract.createWorker('rus');
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const { img, cards, pieces } = await splitImage(files[i]);
+        await worker.setParameters({ tessedit_pageseg_mode: cards ? '6' : '4' });
+        let found = 0;
+        for (let k = 0; k < pieces.length; k++) {
+          p.textContent = `Скрин ${i+1} из ${files.length}: ${cards ? 'заказ' : 'часть'} ${k+1} из ${pieces.length}...`;
+          const [a,b] = pieces[k];
+          const { data } = await worker.recognize(renderPiece(img, a, b-a));
+          ocrLog.push(data.text || '');
+          const lines = data.lines && data.lines.length ? data.lines : (data.text||'').split('\n').map(text => ({text}));
+          let list;
+          if (cards) {
+            const z = cardZones(img, a, b), read = {};
+            for (const f of ['number','time']) {
+              await worker.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789:' });
+              read[f] = (await worker.recognize(z[f])).data.text || '';
+            }
+            await worker.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '' });
+            list = [mergeCard(parseCard(lines), read.number, read.time)];
+          } else list = parseLines(lines);
+          found += list.length;
+          addToReview(list);
+          await saveReview();
+        }
+        if (cards) cardsTotal += pieces.length;
+        if (!found) failed.push(i+1);
+      } catch (e) { console.error(e); failed.push(i+1); }
+    }
+    p.textContent = failed.length ? 'Не получилось прочитать скрины: ' + failed.join(', ') + '.' : 'Готово. Проверь список.' + (cardsTotal ? ' Карточек на скринах: ' + cardsTotal + '.' : '');
+  } catch (e) { console.error(e); p.textContent = 'Не удалось запустить распознавание. Проверь интернет.'; }
+  finally { if (worker) await worker.terminate(); }
+  $('debugBtn').style.display = ocrLog.length ? 'inline' : 'none';
+  await saveReview(); renderReview();
+}
+
+// ---------- События ----------
+function bind() {
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn,.tab-panel').forEach(x => x.classList.remove('active'));
+    b.classList.add('active'); $('tab-'+b.dataset.tab).classList.add('active');
+  }));
+  document.querySelectorAll('.zone-btn').forEach(b => b.addEventListener('click', () => {
+    const z = +b.dataset.zone; addDeliveries(z, 1); render(); saveShift(); showToast(`+${money(settings.rates[z])} (Зона ${z})`);
+  }));
+  $('quickAddBtn').addEventListener('click', () => {
+    let n = 0;
+    for (const z of [1,2,3]) { const c = Math.max(0, parseInt($('qa'+z).value,10) || 0); addDeliveries(z, c); n += c; $('qa'+z).value = ''; }
+    if (!n) return showToast('Впиши количество');
+    render(); saveShift(); showToast('Добавлено ' + n + ' шт.');
+  });
+  $('logList').addEventListener('click', e => {
+    if (!e.target.classList.contains('del') || !confirm('Удалить доставку?')) return;
+    currentShift.deliveries = currentShift.deliveries.filter(d => d.id !== e.target.dataset.id); render(); saveShift();
+  });
+  $('endShiftBtn').addEventListener('click', endShift);
+  $('historyBtn').addEventListener('click', openShifts);
+  document.querySelector('[data-tab=shifts]').addEventListener('click', renderHistory);
+  $('monthPick').addEventListener('change', e => { if (e.target.value) month = e.target.value; renderHistory(); });
+  $('addShift').addEventListener('click', () => {
+    const today = isoDay(new Date());
+    history.unshift(fixShift({ id:'shift-'+uid(), manual:true, date: today.startsWith(month) ? today : month + '-01', startedAt: Date.now(), total:0, count:0, byZone:{1:0,2:0,3:0}, deliveries:[] }));
+    saveHistory(); renderHistory();
+  });
+  $('historyList').addEventListener('change', e => {
+    const card = e.target.closest('[data-id]'), f = e.target.dataset.f;
+    if (!card || !f) return;
+    editShift(card.dataset.id, f, e.target.value);
+    if (f === 'date') return renderHistory();
+    const h = history.find(x => x.id === card.dataset.id);
+    card.querySelector('.htotal').textContent = rub(shiftSum(h));
+    renderSummary();
+  });
+  $('historyList').addEventListener('click', e => {
+    if (!e.target.classList.contains('review-del') || !confirm('Удалить смену?')) return;
+    history = history.filter(h => h.id !== e.target.closest('[data-id]').dataset.id); saveHistory(); renderHistory();
+  });
+
+  $('shotInput').addEventListener('change', async e => { const f = [...e.target.files]; e.target.value = ''; await handleShots(f); });
+  $('debugBtn').addEventListener('click', () => alert(ocrLog.join('\n\n———\n\n')));
+  $('addManual').addEventListener('click', () => {
+    review.push({ id: uid(), number:'', address:'', time:'', zone:null, manualZone:false, key:null, hint:null });
+    saveReview(); renderReview();
+  });
+  // input сохраняет значение сразу, change пересчитывает карточки
+  $('reviewList').addEventListener('input', e => {
+    const card = e.target.closest('.review-item'); if (!card || !e.target.dataset.f) return;
+    review.find(r => r.id === card.dataset.id)[e.target.dataset.f] = e.target.value; saveReview();
+  });
+  $('reviewList').addEventListener('change', e => {
+    const card = e.target.closest('.review-item'); if (!card || !e.target.dataset.f) return;
+    const o = review.find(r => r.id === card.dataset.id);
+    if (e.target.dataset.f === 'address') { o.manualZone = false; o.screenZone = null; resolve(o); }
+    saveReview(); setTimeout(renderReview, 150); // чтобы не проглотить нажатие по кнопке
+  });
+  $('reviewList').addEventListener('click', e => {
+    const card = e.target.closest('.review-item'); if (!card) return;
+    const o = review.find(r => r.id === card.dataset.id);
+    if (e.target.classList.contains('review-pick')) setZone(o, +e.target.dataset.zone);
+    else if (e.target.classList.contains('review-del')) review = review.filter(r => r !== o);
+    else return;
+    saveReview(); renderReview();
+  });
+  $('acceptHints').addEventListener('click', () => {
+    review.forEach(o => { if (!o.zone && o.hint && o.hint.fromList) setZone(o, o.hint.zone); }); saveReview(); renderReview();
+  });
+  $('commitShotsBtn').addEventListener('click', commitReview);
+  $('clearReviewBtn').addEventListener('click', () => {
+    if (!confirm('Очистить список?')) return;
+    review = []; stats.dupes = 0; saveReview(); renderReview(); $('shotProgress').textContent = '';
+  });
+
+  $('saveSettings').addEventListener('click', async () => {
+    const vals = [1,2,3].map(z => Number($('rate'+z).value));
+    const t = Number($('cropTop').value), b = Number($('cropBottom').value);
+    if (vals.some(v => !(v > 0)) || !(t >= 0 && b >= 0 && t <= 40 && b <= 40)) return showToast('Проверь числа (обрезка 0–40%)');
+    const hr = Number($('hourRate').value), ex = Number($('extraRate').value);
+    if (!(hr > 0 && ex > 0)) return showToast('Проверь ставки');
+    settings = { rates:{1:vals[0],2:vals[1],3:vals[2]}, hourRate: hr, extraRate: ex, cropTop:t, cropBottom:b };
+    if (await store.set('settings', settings)) showToast('Сохранено');
+    render(); renderReview();
+  });
+  $('dirSearch').addEventListener('input', renderSettings);
+  $('dirList').addEventListener('change', e => { directory[e.target.closest('[data-key]').dataset.key] = +e.target.value; store.set('directory', directory); renderSettings(); });
+  $('dirList').addEventListener('click', e => {
+    if (!e.target.classList.contains('del') || !confirm('Удалить адрес?')) return;
+    delete directory[e.target.closest('[data-key]').dataset.key]; store.set('directory', directory); renderSettings();
+  });
+  document.querySelectorAll('.rule-zone').forEach(b => b.addEventListener('click', () => addStreetRule(+b.dataset.zone)));
+  $('ruleList').addEventListener('click', async e => {
+    if (!e.target.classList.contains('del') || !confirm('Убрать правило для улицы?')) return;
+    delete streetRules[e.target.closest('[data-street]').dataset.street];
+    await store.set('street_rules', streetRules);
+    review.forEach(o => { if (!o.manualZone) resolve(o); }); saveReview(); renderReview(); renderSettings();
+  });
+  $('visitedBtn').addEventListener('click', showVisited);
+  $('exportBtn').addEventListener('click', exportData);
+  $('importInput').addEventListener('change', e => { if (e.target.files[0]) importData(e.target.files[0]); e.target.value = ''; });
+  }
+async function init() {
+  settings = { ...settings, ...(await store.get('settings') || {}) };
+  directory = await store.get('directory') || { ...SEED_HOUSES };
+  streetRules = await store.get('street_rules') || { 'альберта камалеева': 1 };
+  learnedStreets = await store.get('learned_streets') || {};
+  currentShift = await store.get('current_shift') || currentShift;
+  history = (await store.get('shift_history') || []).map(fixShift);
+  if (history.length) await saveHistory();
+  review = await store.get('review_draft') || [];
+  if (settings.cropTop === 8 && settings.cropBottom === 8) settings.cropTop = settings.cropBottom = 0; // старая обрезка резала длинные скрины
+  review.forEach(o => { if (!o.key || !o.zone) resolve(o); });
+  bind(); render(); renderReview(); renderSettings();
+}
+
+init();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); // просим не чистить память
+</script>
+</body>
+</html>
